@@ -1043,6 +1043,17 @@ body.qui-hide-visualizer #heo-visualizer {
 #heoMusic-page .aplayer-time .aplayer-icon-menu      { order: 80; }
 #heoMusic-page .aplayer-time .aplayer-icon-lrc       { order: 90; }
 
+/* ---- 歌单按钮与歌单目录互斥 ----
+ * 规则：列表可见时不再显示右下角的「歌单」按钮 —— 列表已经摊在眼前，
+ * 再放一个展开入口纯属重复；列表收起时才把按钮露出来当作入口。
+ * ★ 靠 JS 给 #heoMusic-page 切 .qui-list-open（见 main.js 的 syncListState），
+ *   不在这里直接读 .aplayer-list-hide：两者不在同一层 DOM，CSS 选不到。
+ * ★ 选择器要带满 #id + 4 个类，压过基础规则
+ *   `#heoMusic-page .aplayer-controller .aplayer-time .aplayer-icon`（display:inline-flex）。 */
+#heoMusic-page.qui-list-open .aplayer-controller .aplayer-time .aplayer-icon-menu {
+  display: none;
+}
+
 /* ---- 隐藏控制条上的「歌词开关」 ----
  * 设置面板里已经有同功能的开关（见 main.js 的 applyPlayerSettings ① ，
  * 走 [data-setting="lyrics"] → 给 .aplayer-lrc 加 aplayer-lrc-hide），
@@ -1631,6 +1642,21 @@ body > .heo-home-btn {
   cursor: not-allowed;
 }
 
+/* ---- 「歌单目录」开关：仅宽屏（≥1024）有效 ----
+ * 窄屏下歌单是底部抽屉、由右下角按钮按需展开，「常驻显示」这个概念不存在，
+ * 所以把这一行置灰 + 换成提示文字，避免用户点了没反应以为是 bug。
+ * ★ 用媒体查询直接写死，不靠 JS 加类：断点与上面的抽屉断点（1023）必须一致，
+ *   用 min-width 而不是 max-width，桌面默认可点、窄屏才禁用。 */
+@media screen and (max-width: 1023px) {
+  #heo-row-playlist {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  #heo-row-playlist input { pointer-events: none; }
+  #heo-row-playlist .heo-row-desc { display: none; }
+  #heo-row-playlist .heo-row-lock { display: block; }
+}
+
 
 /* ============================================================
  *  ⑩-b 通用提示弹窗（目前用于「设备性能较差」提示）
@@ -2177,7 +2203,9 @@ body > .heo-home-btn {
   #heoMusic-page .aplayer-left {
     flex: none;
     gap: 12px;
-    overflow: hidden;
+    /* 列表在这个宽度已改成**底部抽屉**（fixed 脱离文档流），左栏不再需要裁切；
+       仍写 hidden 会把 fixed 抽屉一起裁掉，所以改为 visible。 */
+    overflow: visible;
   }
 
   #heoMusic-page .aplayer-pic {
@@ -2187,14 +2215,82 @@ body > .heo-home-btn {
     box-shadow: var(--qm-shadow-md);
   }
 
-  /* 列表：给「确定高度」而不是 max-height。
-     APlayer 的 ol 是 `height:100%` 的滚动容器，父级高度不确定时百分比失效，
-     ol 会按内容撑开、再被外层 overflow:hidden 裁掉（既看不到滚动条也滚不动）。 */
+  /* ---- 768–1023：歌单改底部抽屉（与 ≤767 手机端同一套形态） ----
+   * 原来这个宽度把列表内联成一个宽扁卡片（截图里那个又宽又矮的搜索框+列表），
+   * 既不美观、又和右下角的歌单按钮功能重复。现在改成从底部滑出的抽屉：
+   * 默认收起，右下角按钮点开，列表可见时按钮自动隐藏（见 .qui-list-open 那条）。
+   *
+   * ★ 折叠仍然靠 APlayer 的 .aplayer-list-hide，但 APlayer.css 里那条
+   *   `max-height:0 !important` 会把抽屉压成一条线，这里必须同样带 !important 覆盖。
+   * ★ --qm-sheet-h 在 ≤767 也定义了一份（同值），两处并存保证两个区间都拿得到高度。 */
+  :root {
+    --qm-sheet-h: min(58dvh, 440px);
+  }
+
   #heoMusic-page .aplayer-list {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: var(--qm-sheet-bottom);
+    z-index: 60;
     flex: none;
-    height: clamp(140px, 24vh, 240px);
-    min-height: 0;
-    padding: 8px;
+    width: auto;
+    height: var(--qm-sheet-h);
+    max-height: none !important;
+    /* 顶部留 18px 让开抽屉把手 */
+    padding: 18px 16px 14px;
+    border-bottom: 0;
+    border-radius: var(--qm-r-lg) var(--qm-r-lg) 0 0;
+    box-shadow: 0 -20px 52px -20px rgba(0, 0, 0, 0.85);
+    transform: translateY(0);
+    opacity: 1;
+    transition: transform 0.34s var(--qm-ease), opacity 0.28s var(--qm-ease);
+  }
+
+  #heoMusic-page .aplayer-list.aplayer-list-hide {
+    max-height: none !important;
+    transform: translateY(calc(100% + var(--qm-sheet-bottom) + 8px));
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* 抽屉顶部把手，暗示可下滑关闭 */
+  #heoMusic-page .aplayer-list::before {
+    content: "";
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    margin-left: -18px;
+    background: rgba(255, 255, 255, 0.26);
+    border-radius: var(--qm-r-pill);
+  }
+
+  #heoMusic-page .aplayer-list ol {
+    padding-top: 0;
+  }
+
+  /* 抽屉遮罩：只盖抽屉上方，底部留给控制条。z-index 55 < 抽屉 60。 */
+  .qui-list-backdrop {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: calc(var(--qm-sheet-bottom) + var(--qm-sheet-h) + 10px);
+    z-index: 55;
+    background: rgba(6, 6, 10, 0.42);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.28s var(--qm-ease), visibility 0.28s var(--qm-ease);
+  }
+
+  .qui-list-backdrop.is-open {
+    opacity: 1;
+    visibility: visible;
   }
 
   #heoMusic-page ol > li {

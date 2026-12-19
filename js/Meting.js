@@ -158,7 +158,10 @@ class MetingJSElement extends HTMLElement {
       mutex: true,
       lrcType: this.meta.lrcType || 3,
       storageName: 'metingjs',
-      listFolded: window.innerWidth < 768 ? true : false
+      /* ★ 断点从 768 改到 1024，与 CSS 抽屉区间、main.js 的 resize 处理对齐：
+       *   ≤1023 的歌单是底部抽屉，必须默认收起（否则一进页面就弹出挡住封面）；
+       *   ≥1024 是两栏常驻列表，保持展开，再由设置项 playlist 决定是否收起。 */
+      listFolded: window.innerWidth < 1024 ? true : false
     }
 
     if (!Array.isArray(data) || !data.length) {

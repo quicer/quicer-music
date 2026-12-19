@@ -92,6 +92,19 @@
         </div>
       </div>
 
+      <!-- 歌单目录：只在 ≥1024 的两栏布局里常驻显示；窄屏（≤1023）歌单改为
+           底部抽屉、由右下角按钮按需展开，这一行在那里没有意义，由 CSS 置灰并提示。
+           值的读写/持久化/云同步走 settings.js 的 playlist，与别的开关一致。 -->
+      <label class="heo-row" id="heo-row-playlist">
+        <span class="heo-row-label">
+          歌单目录
+          <em class="heo-row-desc">宽屏时左侧常驻显示歌曲列表</em>
+          <em class="heo-row-lock">仅宽屏可用</em>
+        </span>
+        <input type="checkbox" data-setting="playlist">
+        <i class="heo-switch" aria-hidden="true"></i>
+      </label>
+
       <label class="heo-row">
         <span class="heo-row-label">
           歌词

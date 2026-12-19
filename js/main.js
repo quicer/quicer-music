@@ -915,6 +915,21 @@ var heo = {
       if (root) root.classList.remove('aplayer-lrc-hide');
     } catch (e) {}
 
+    // ①-b 歌单目录显隐：只在 ≥1024 两栏布局里由设置项决定。
+    //    ★ 为什么必须判宽度：窄屏（≤1023）歌单是底部抽屉、默认收起、由右下角按钮
+    //      按需展开；如果在那里也按设置项 show()，抽屉会一进页面就弹出来挡住封面。
+    //      而且 CSS 已经把设置行置灰了，行为上更要一致。
+    //    ★ 切断点与 CSS（1023）必须对齐，这里用 Math 上的 > 1023 == >= 1024。
+    try {
+      if (window.innerWidth >= 1024) {
+        const listEl = document.querySelector('#heoMusic-page .aplayer-list');
+        if (listEl) {
+          if (quiSetting('playlist', true)) pl.list.show();
+          else pl.list.hide();
+        }
+      }
+    } catch (e) {}
+
     // ② 音量：第二个参数 persist 固定传 false —— 记忆统一交给本项目的设置系统，
     //    不让 APlayer 自己的 localStorage 与 QuiID 云同步两套数据打架。
     try {
@@ -1675,7 +1690,11 @@ var heo = {
    * ---------------------------------------------------------- */
   initPlaylistExtras: function() {
     const backdrop = document.getElementById('qui-list-backdrop');
-    const mqMobile = window.matchMedia('(max-width: 767px)');
+    /* ★ 断点从 767 扩到 1023：768–1023 的歌单也改成了底部抽屉（见 CSS），
+       遮罩与「按钮/列表互斥」都要跟着覆盖到这个宽度，否则那段会出现
+       「抽屉能滑出、却没有遮罩、右下角按钮还杵着」的不一致状态。
+       变量名沿用 mqMobile 以免改动过多处，语义已是「抽屉宽度」。 */
+    const mqMobile = window.matchMedia('(max-width: 1023px)');
 
     function whenListReady(cb) {
       if (document.querySelector('#heoMusic-page .aplayer-list')) { cb(); return; }
@@ -1760,6 +1779,19 @@ var heo = {
           const targetOl = this.player.template.listOl;
           const top = listScrollTop(targetOl, this.index);
           if (top !== null) targetOl.scrollTop = top;
+        };
+
+        /* ★★★ 修「900px 下右下角歌单按钮点了没反应」——
+         * APlayer 原生 toggle() 写死 `if (window.innerWidth <= 768)` 才切换，
+         * 而本项目把抽屉区间扩到了 1023。768–1023 这段点按钮会走进 toggle()
+         * 却被这个判断挡掉，表现就是按钮完全失效（截图那个宽度正是如此）。
+         * 这里去掉宽度判断，让 show/hide 自己的状态决定，与各断点的 CSS 形态一致：
+         *   ≥1024 内联左栏 / ≤1023 底部抽屉 —— show 都是加/去同一个 hide 类。
+         * ★ 仍走 this.show()/this.hide()（而不是直接操作 class），保留 listshow/listhide
+         *   事件与滚动定位补丁，遮罩/按钮互斥的 MutationObserver 也能照常收到。 */
+        ap.list.toggle = function () {
+          if (this.player.template.list.classList.contains('aplayer-list-hide')) this.show();
+          else this.hide();
         };
         return true;
       }
@@ -2046,8 +2078,16 @@ var heo = {
       if (!backdrop) return;
 
       function syncBackdrop() {
-        // 只在手机端（抽屉形态）且抽屉确实展开时显示遮罩
-        const open = mqMobile.matches && !list.classList.contains('aplayer-list-hide');
+        /* ★ 列表是否可见（与断点无关）：用来驱动右下角按钮的互斥。
+         * 宽屏 ≥1024 时列表常驻左栏 → 按钮隐藏；窄屏展开抽屉时按钮也隐藏；
+         * 只有列表收起时按钮才露出来当入口。CSS 里是
+         *   #heoMusic-page.qui-list-open ... .aplayer-icon-menu { display:none } */
+        const listOpen = !list.classList.contains('aplayer-list-hide');
+        const page = document.getElementById('heoMusic-page');
+        if (page) page.classList.toggle('qui-list-open', listOpen);
+
+        // 遮罩只在抽屉宽度（≤1023）且抽屉确实展开时显示；宽屏内联列表不需要遮罩
+        const open = mqMobile.matches && listOpen;
         backdrop.classList.toggle('is-open', open);
       }
 
@@ -2161,12 +2201,16 @@ document.addEventListener("keydown", function (event) {
 window.addEventListener('resize', function() {
   const player = getPlayer();
   if (!player || !player.list) return;   // 播放器还没建出来（歌单加载失败）→ 无事可做
-  if (window.innerWidth > 768) {
-    player.list.show();
+  /* ★ 断点从 768 改到 1024，与 CSS 抽屉断点、设置项生效宽度三处对齐：
+   *   ≥1024  两栏：列表常驻左栏，显隐交给设置项 playlist（关掉就收起，不再强行 show）
+   *   ≤1023  抽屉：一律收起，由右下角按钮按需展开（不受设置项影响）
+   * 原来写死 >768 就 show，会在 900px 把抽屉强行弹出，正是截图那个丑状态的来源之一。 */
+  if (window.innerWidth >= 1024) {
+    if (quiSetting('playlist', true)) player.list.show();
+    else player.list.hide();
   } else {
     player.list.hide();
   }
-
 });
 
 // 调用初始化

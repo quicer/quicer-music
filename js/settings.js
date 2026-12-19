@@ -47,6 +47,10 @@
     visualizer: true,    // 音乐可视化（上下两条频谱）
     visualizerStyle: 'ribbon', // 可视化样式：见 VIS_STYLE_VALUES，默认「绸带」
     lyrics: true,        // 歌词面板
+    /* 歌单目录：仅 ≥1024 两栏布局有效 —— 决定左栏那份常驻列表显不显示。
+     * ★ 窄屏（≤1023）歌单是底部抽屉、由右下角按钮按需展开，这个值在那里被忽略
+     *   （CSS 把设置行置灰，main.js 的列表显隐也不读它），所以关掉它不会让窄屏失去歌单。 */
+    playlist: true,      // 宽屏常驻显示歌单目录
     coverBg: true,       // 封面模糊背景
     coverColor: true,    // 从封面取主色（有网络请求，关掉省流量）
     volumeMemory: true,  // 记住上次音量

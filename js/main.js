@@ -921,12 +921,20 @@ var heo = {
     //      而且 CSS 已经把设置行置灰了，行为上更要一致。
     //    ★ 切断点与 CSS（1023）必须对齐，这里用 Math 上的 > 1023 == >= 1024。
     try {
+      const page = document.getElementById('heoMusic-page');
       if (window.innerWidth >= 1024) {
+        const wantList = quiSetting('playlist', true);
         const listEl = document.querySelector('#heoMusic-page .aplayer-list');
         if (listEl) {
-          if (quiSetting('playlist', true)) pl.list.show();
+          if (wantList) pl.list.show();
           else pl.list.hide();
         }
+        /* 关掉歌单时给页面打标记，CSS 据此把两栏切成单栏居中
+         * （封面 → 歌名 → 歌词）。窄屏不走这条，那里歌单是抽屉、不受设置项影响。 */
+        if (page) page.classList.toggle('qui-no-playlist', !wantList);
+      } else if (page) {
+        // 从宽屏拖到窄屏时把标记摘掉，否则窄屏会残留单栏居中样式
+        page.classList.remove('qui-no-playlist');
       }
     } catch (e) {}
 
@@ -2205,11 +2213,17 @@ window.addEventListener('resize', function() {
    *   ≥1024  两栏：列表常驻左栏，显隐交给设置项 playlist（关掉就收起，不再强行 show）
    *   ≤1023  抽屉：一律收起，由右下角按钮按需展开（不受设置项影响）
    * 原来写死 >768 就 show，会在 900px 把抽屉强行弹出，正是截图那个丑状态的来源之一。 */
+  const page = document.getElementById('heoMusic-page');
   if (window.innerWidth >= 1024) {
-    if (quiSetting('playlist', true)) player.list.show();
+    const wantList = quiSetting('playlist', true);
+    if (wantList) player.list.show();
     else player.list.hide();
+    // 与 applyPlayerSettings 同一套标记：关歌单 → 单栏居中
+    if (page) page.classList.toggle('qui-no-playlist', !wantList);
   } else {
     player.list.hide();
+    // 窄屏歌单是抽屉，标记必须摘掉，否则会残留单栏居中样式
+    if (page) page.classList.remove('qui-no-playlist');
   }
 });
 

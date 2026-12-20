@@ -465,6 +465,9 @@ body.qui-hide-visualizer #heo-visualizer {
   /* 卡片自己只做「画框」，滚动交给内部的 ol（APlayer 自带的 ol 就是滚动容器，
      在原结构上再加一层 overflow 会出现嵌套双滚动条）。 */
   overflow: hidden;
+
+  transition: padding var(--qm-dur) var(--qm-ease),
+              border-color var(--qm-dur) var(--qm-ease);
   overscroll-behavior: contain;
   padding: 10px;
   background: var(--qm-surface-1);
@@ -2174,6 +2177,68 @@ body > .heo-home-btn {
   :root {
     --qm-cover-w: clamp(200px, 30vh, 300px);
     --qm-gap: 36px;
+  }
+}
+
+/* ---------- ≥1024：两栏，歌单目录的折叠态与「关歌单」排版 ----------
+ * 两件事都只在这个宽度生效：窄屏的歌单是底部抽屉，靠 transform 滑出、
+ * padding 是刻意留的 18px，绝不能被这里的折叠清理碰到。 */
+@media screen and (min-width: 1024px) {
+  /* ---- 折叠后彻底消失，不留横条 ----
+   * APlayer.css 的折叠只有 `max-height:0 !important`，管不到 padding 和 border。
+   * 本卡片 padding:10px + border:1px，高度压到 0 后这两样还在，
+   * 屏幕上就剩一条约 22px 的深色横条 —— 截图里封面下方那条。
+   * 三样一起清零，列表才真的「没有」。 */
+  #heoMusic-page .aplayer-list.aplayer-list-hide {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    border-top-width: 0 !important;
+    border-bottom-width: 0 !important;
+  }
+
+  /* ---- 关掉歌单目录后的单栏居中排版 ----
+   * qui-no-playlist 由 main.js 在设置项关闭时挂到 #heoMusic-page 上。
+   * 目标顺序：封面 → 歌名 → 歌词，三者水平居中；封面不再靠左栏顶着。
+   * ★ 只改 grid 的列数和居中，不动 DOM —— APlayer 的事件绑定全靠原结构。
+   * ★ 两行要显式写：第一行封面按内容高、第二行吃剩余空间给歌词，
+   *   否则隐式行会被歌词内容撑开，把封面挤没（单列布局踩过这个坑）。 */
+  #heoMusic-page.qui-no-playlist .aplayer {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    justify-items: center;
+  }
+
+  /* 左栏只剩封面：宽度收到封面本身，封面居中 */
+  #heoMusic-page.qui-no-playlist .aplayer-left {
+    width: auto;
+    align-items: center;
+  }
+
+  /* 右栏（歌名 + 歌词）限宽居中，避免歌词在大屏上拉成一条长线 */
+  #heoMusic-page.qui-no-playlist .aplayer-body {
+    width: 100%;
+    max-width: 760px;
+    justify-content: center;
+  }
+
+  #heoMusic-page.qui-no-playlist .aplayer-info {
+    align-items: center;
+    text-align: center;
+  }
+
+  /* 歌名与作者横排居中；居中后原来的 45% 截断会过早切掉长歌名，放开 */
+  #heoMusic-page.qui-no-playlist .aplayer-music {
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  #heoMusic-page.qui-no-playlist .aplayer-music .aplayer-author {
+    max-width: 100%;
+  }
+
+  /* 歌词行居中，与上面的歌名对齐 */
+  #heoMusic-page.qui-no-playlist .aplayer-lrc p {
+    text-align: center;
   }
 }
 

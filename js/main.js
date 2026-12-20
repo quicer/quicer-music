@@ -240,9 +240,29 @@ var heo = {
     const lrcContent = document.querySelector('.aplayer-lrc');
     const currentLyric = document.querySelector('.aplayer-lrc-current');
 
-    if (lrcContent && currentLyric) {
+    // 歌词还没渲染出可视高度时不要滚动：量为 0 会把目标算到 0，
+    // 下一帧歌词长出来后高亮行就留在顶部之外。等下一次 update 再算。
+    if (!lrcContent || !currentLyric || !lrcContent.clientHeight) return;
+
+    {
       let startScrollTop = lrcContent.scrollTop;
-      let targetScrollTop = currentLyric.offsetTop - (window.innerHeight - 150) * 0.3; // 目标位置在30%的dvh位置
+
+      /* ★★★ 2026-12-20 修「高亮歌词跑到页面下面」
+       * 原来是 `currentLyric.offsetTop - (innerHeight - 150) * 0.3`，
+       * 偏移量按**整个视口**算（720 视口 → 171px），但歌词可视区其实只有它的一小段
+       * （实测宽屏 117px、居中布局更矮）。结果高亮行被滚到可视区下方 54px 之外，
+       * 看着就是「跑到控制条下面 / 页面下面」，而且行号越大越明显。
+       *
+       * 改成按**歌词容器自己的可视高度**算：让当前行的中心对准可视区中心。
+       * offsetTop 是相对 .aplayer-lrc（它有 position:relative）的，与 scrollTop 同一坐标系，
+       * 直接相减即可；再夹到 [0, scrollHeight-clientHeight]，避免滚过头。
+       * 这样无论两栏还是关歌单后的单栏居中、无论视口多高，高亮行都稳定在中间。 */
+      const viewH = lrcContent.clientHeight;
+      const rowH = currentLyric.offsetHeight || 0;
+      const maxScroll = Math.max(0, lrcContent.scrollHeight - viewH);
+      let targetScrollTop = currentLyric.offsetTop - (viewH - rowH) / 2;
+      targetScrollTop = Math.max(0, Math.min(targetScrollTop, maxScroll));
+
       let distance = targetScrollTop - startScrollTop;
       let duration = 600; // 缩短动画时间以提高流畅度
       let startTime = null;
